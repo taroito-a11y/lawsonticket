@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会話型 | MMM App</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --panel: #ffffff;
+            --line: #e2e8f0;
+            --text: #334155;
+            --muted: #94a3b8;
+            --primary: #6366f1;
+            --nav-bg: #ffffff;
+            --nav-hover: #f1f5f9;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            font-family: "Helvetica Neue", Arial, sans-serif;
+            color: var(--text);
+            background: var(--bg);
+        }
+        .app {
+            height: 100vh;
+            display: grid;
+            /* 1.グローバルナビ(80px) 2.チャット履歴(240px) 3.メイン 4.思考パネル */
+            grid-template-columns: 80px 240px 1fr 320px;
+            overflow: hidden;
+        }
+
+        /* --- 新しい左側メニュー (Global Nav) --- */
+        .global-nav {
+            background: var(--nav-bg);
+            border-right: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+        .global-nav-top {
+            width: 100%;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid var(--line);
+        }
+        .global-nav-top img {
+            width: 70%;
+            height: auto;
+        }
+        .global-nav-links {
+            flex: 1;
+            padding: 24px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            align-items: center;
+            width: 100%;
+        }
+        .nav-item {
+            width: 56px;
+            height: 56px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+            text-decoration: none;
+            transition: background-color 0.2s;
+        }
+        .nav-item:hover {
+            background-color: var(--nav-hover);
+        }
+        .nav-item.active {
+            background-color: var(--nav-hover);
+            color: #0f172a;
+        }
+        .nav-item svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        /* --- チャット履歴サイドバー --- */
+        .sidebar {
+            background: var(--panel);
+            border-right: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .sidebar-top {
+            padding: 16px;
+            border-bottom: 1px solid var(--line);
+        }
+        .new-chat {
+            width: 100%;
+            border: 0;
+            border-radius: 999px;
+            padding: 10px 14px;
+            background: var(--primary);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .chat-list {
+            padding: 8px;
+            overflow: auto;
+            flex: 1;
+        }
+        .chat-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            border: 0;
+            border-radius: 12px;
+            padding: 10px 12px;
+            background: transparent;
+            color: var(--text);
+            cursor: pointer;
+            margin-bottom: 4px;
+        }
+        .chat-item.active {
+            background: rgba(99, 102, 241, 0.12);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* --- メインコンテンツ --- */
+        .main {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            min-height: 0;
+        }
+        .main-toolbar {
+            padding: 12px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-width: 0;
+        }
+        .toolbar-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+        .db-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1;
+            justify-content: flex-end;
+        }
+        .db-label {
+            font-size: 12px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        .db-select {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            font-size: 13px;
+            padding: 8px 10px;
+            min-width: 220px;
+            max-width: 100%;
+        }
+        .suggestions {
+            overflow: auto;
+            padding: 24px 32px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 20px;
+        }
+        .prompt-sticky {
+            position: sticky;
+            top: 0;
+            z-index: 8;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            padding: 0 0 10px;
+            background: linear-gradient(to bottom, #f8fafc 86%, rgba(248, 250, 252, 0));
+        }
+        .prompt-inner {
+            width: 100%;
+            max-width: 860px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .prompt-heading {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin: 0;
+        }
+        .conversation {
+            width: 100%;
+            max-width: 860px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .bubble-wrap {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+        .bubble-wrap.user {
+            justify-content: flex-end;
+        }
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #475569;
+            flex: 0 0 auto;
+        }
+        .bubble {
+            max-width: 80%;
+            border-radius: 14px;
+            padding: 12px 14px;
+            font-size: 14px;
+            line-height: 1.6;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            color: #1e293b;
+        }
+        .bubble.user {
+            border-color: #c7d2fe;
+            background: #eef2ff;
+        }
+        .meta {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+        .dummy-chart {
+            margin-top: 12px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .dummy-chart-title {
+            font-size: 12px;
+            color: #475569;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .chart-row {
+            display: grid;
+            grid-template-columns: 110px 1fr 48px;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        .chart-track {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .chart-fill {
+            height: 100%;
+            background: #ef4444;
+            border-radius: 999px;
+        }
+        .grid {
+            width: 100%;
+            max-width: 860px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .card {
+            border: 1px solid #f1f5f9;
+            border-radius: 12px;
+            background: #fff;
+            padding: 14px 16px;
+            font-size: 14px;
+            line-height: 1.4;
+            cursor: pointer;
+        }
+        .card:hover {
+            border-color: #cbd5e1;
+            background: #f8fafc;
+        }
+        .composer-wrap {
+            padding: 16px 24px 24px;
+            background: #fff;
+            border-top: 1px solid #f1f5f9;
+        }
+        .composer {
+            border: 1px solid #f1f5f9;
+            border-radius: 16px;
+            background: var(--bg);
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .composer textarea {
+            width: 100%;
+            border: 0;
+            background: transparent;
+            resize: none;
+            outline: none;
+            font-size: 15px;
+            min-height: 24px;
+            max-height: 120px;
+            color: var(--text);
+        }
+        .send {
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            border: 0;
+            background: rgba(148, 163, 184, 0.2);
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .send.active {
+            background: var(--primary);
+            color: #fff;
+            cursor: pointer;
+        }
+        .workflow-linker {
+            margin-top: 10px;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .channel-options {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .channel-options label {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+        .link-workflow-btn {
+            border: 0;
+            border-radius: 999px;
+            padding: 8px 14px;
+            background: #0f172a;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .link-workflow-btn:hover {
+            opacity: 0.9;
+        }
+
+        /* --- エージェント思考パネル --- */
+        .thinking-panel {
+            background: var(--bg);
+            border-left: 1px solid var(--line);
+            display: grid;
+            grid-template-rows: auto 1fr;
+            min-height: 0;
+        }
+        .thinking-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .thinking {
+            overflow: auto;
+            padding: 12px;
+        }
+        .step {
+            border-left: 3px solid #10b981;
+            background: #ecfdf5;
+            border-radius: 0 6px 6px 0;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        /* --- レスポンシブ対応 --- */
+        @media (max-width: 1200px) {
+            .app { grid-template-columns: 80px 220px 1fr; }
+            .thinking-panel { display: none; }
+        }
+        @media (max-width: 768px) {
+            .app { grid-template-columns: 80px 1fr; }
+            .sidebar { display: none; }
+            .grid { grid-template-columns: 1fr; }
+            .main-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .db-controls {
+                justify-content: flex-start;
+            }
+            .db-select {
+                width: 100%;
+                min-width: 0;
+            }
+            .bubble {
+                max-width: 92%;
+            }
+        }
+        @media (max-width: 480px) {
+            .app { grid-template-columns: 1fr; }
+            .global-nav { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <nav class="global-nav">
+            <div class="global-nav-top">
+                <img src="https://deca-custom-nmcm-web.vercel.app/deca-x-logo.svg" alt="Deca X Logo">
+            </div>
+            <div class="global-nav-links">
+                <a class="nav-item" href="./index.html" title="ダッシュボード">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
+                </a>
+                <a class="nav-item active" href="./会話型.html" title="会話型">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </a>
+                <a class="nav-item" href="./配信管理.html" title="過去の配信管理">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                </a>
+                <a class="nav-item" href="#" title="設定">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </a>
+            </div>
+        </nav>
+
+        <aside class="sidebar">
+            <div class="sidebar-top">
+                <button class="new-chat" type="button">New Chat</button>
+            </div>
+            <div class="chat-list">
+                <button class="chat-item active" type="button">New Chat</button>
+                <button class="chat-item" type="button">URLから商品提案</button>
+                <button class="chat-item" type="button">ライブ前メルマガ設計</button>
+                <button class="chat-item" type="button">ライブ後フォロー施策</button>
+            </div>
+        </aside>
+
+        <main class="main">
+            <div class="main-toolbar">
+                <div class="toolbar-title">ローソンチケット連携アシスタント</div>
+                <div class="db-controls">
+                    <span class="db-label">参照ソース</span>
+                    <select class="db-select" aria-label="データベース選択">
+                        <option>ローソンチケット公演ページ</option>
+                        <option>おすすめ商品マスタ</option>
+                        <option>メルマガ配信ログ</option>
+                    </select>
+                </div>
+            </div>
+            <section class="suggestions">
+                <div class="prompt-sticky">
+                    <div class="prompt-inner">
+                        <p class="prompt-heading">ローソンチケットURL起点の実行サンプル</p>
+                        <div class="grid">
+                            <div class="card">https://l-tike.com/concert/mevent/?mid=952741 の公演に合わせておすすめ商品を提案して</div>
+                            <div class="card">ライブ前のメルマガ配信（D-14 / D-7 / D-1）を作って</div>
+                            <div class="card">ライブ後フォロー（D+1 / D+3）の訴求案を出して</div>
+                            <div class="card">前後配信をまとめた配信計画を表で見せて</div>
+                        </div>
+                    </div>
+                </div>
+                <div id="conversation" class="conversation">
+                    <div class="bubble-wrap">
+                        <div class="avatar">AI</div>
+                        <div class="bubble">
+                            ローソンチケット側のチケットURLを入力すると、公演情報に合わせておすすめ商品をピックアップし、ライブ前後のメルマガ配信計画まで自動で作成します。
+                            <div class="meta">MMM Assistant ・ 09:30</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <div class="composer-wrap">
+                <div class="composer">
+                    <textarea id="chat-input" rows="1" placeholder="例: https://l-tike.com/concert/mevent/?mid=952741"></textarea>
+                    <button id="send-btn" class="send" type="button" aria-label="Send">➤</button>
+                </div>
+                <p style="font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0;">Enterで送信・Shift+Enterで改行</p>
+                <div class="workflow-linker">
+                    <div class="channel-options" role="radiogroup" aria-label="連携チャネル選択">
+                        <label><input type="radio" name="workflowChannel" value="アプリ" checked>アプリ</label>
+                        <label><input type="radio" name="workflowChannel" value="メルマガ">メルマガ</label>
+                        <label><input type="radio" name="workflowChannel" value="LINE">LINE</label>
+                    </div>
+                    <button id="link-workflow-btn" class="link-workflow-btn" type="button">ワークフローへ連携</button>
+                </div>
+            </div>
+        </main>
+
+        <aside class="thinking-panel">
+            <div class="thinking-header">Agent Thinking</div>
+            <div class="thinking">
+                <div class="step">url_parser - ローソンチケットURLから公演IDとジャンルを抽出</div>
+                <div class="step">event_enricher - 開催日/会場/出演者をメタデータ化</div>
+                <div class="step">item_matcher - 過去購買傾向からおすすめ商品を選定</div>
+                <div class="step">mail_planner - ライブ前後のメルマガ配信タイミングを設計</div>
+                <div class="step">copy_writer - 件名案と本文訴求を自動生成</div>
+                <div class="step">response_formatter - 実行しやすい配信計画に整形</div>
+            </div>
+        </aside>
+    </div>
+    <script>
+        const inputEl = document.getElementById("chat-input");
+        const sendBtn = document.getElementById("send-btn");
+        const conversationEl = document.getElementById("conversation");
+        const promptCards = document.querySelectorAll(".card");
+        const linkWorkflowBtn = document.getElementById("link-workflow-btn");
+
+        function nowTime() {
+            const d = new Date();
+            return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function appendUserMessage(text) {
+            conversationEl.insertAdjacentHTML("beforeend", `
+                <div class="bubble-wrap user">
+                    <div class="bubble user">
+                        ${escapeHtml(text)}
+                        <div class="meta">あなた ・ ${nowTime()}</div>
+                    </div>
+                </div>
+            `);
+        }
+
+        function appendAssistantMessage(htmlText) {
+            conversationEl.insertAdjacentHTML("beforeend", `
+                <div class="bubble-wrap">
+                    <div class="avatar">AI</div>
+                    <div class="bubble">
+                        ${htmlText}
+                        <div class="meta">MMM Assistant ・ ${nowTime()}</div>
+                    </div>
+                </div>
+            `);
+        }
+
+        function setThinking(steps) {
+            const thinkingEl = document.querySelector(".thinking");
+            thinkingEl.innerHTML = steps.map(s => `<div class="step">${s}</div>`).join('');
+        }
+
+        function getDummyReply(userText) {
+            const text = userText.trim();
+            const hasTicketUrl = /https?:\/\/[^\s]*l-tike\.com[^\s]*/i.test(text);
+            
+            if (hasTicketUrl || text.includes("チケットURL") || text.includes("おすすめ商品")) {
+                setThinking([
+                    "url_parser - ローソンチケットURLから公演情報を抽出",
+                    "event_enricher - 公演日・会場・ジャンルタグを補完",
+                    "item_matcher - 同ジャンルの購買実績から商品候補をランキング",
+                    "mail_planner - ライブ前後の配信タイミングを自動生成",
+                    "copy_writer - 各配信の件名と訴求ポイントを作成",
+                    "response_formatter - 施策実行しやすい形で結果を整形"
+                ]);
+                return `
+                    <strong>ローソンチケットURLを起点にした提案結果（モック）</strong><br>
+                    参照URL: <span style="font-family:monospace;word-break:break-all;">${escapeHtml(text)}</span><br><br>
+                    <strong>おすすめ商品 Top 3</strong><br>
+                    1. ツアーTシャツ（会場受け取り）<br>
+                    2. 公式ペンライト（事前予約）<br>
+                    3. クリアファイル3枚セット（ライブ後配送）<br><br>
+                    <strong>ライブ前後メルマガ配信計画</strong><br>
+                    ・D-14: 先行物販案内 + チケット保管リマインド<br>
+                    ・D-7: グッズ人気ランキング + 会場アクセス情報<br>
+                    ・D-1: 当日持ち物チェック + 開演前リマインド<br>
+                    ・D+1: お礼メール + ライブ後限定グッズ告知<br>
+                    ・D+3: 余韻訴求（フォト/レポート）+ 次回公演先行案内
+                    <div class="dummy-chart">
+                        <div class="dummy-chart-title">想定クリック率（メルマガ施策別）</div>
+                        <div class="chart-row" style="grid-template-columns: 80px 1fr 60px;">
+                            <span>D-7配信</span>
+                            <div class="chart-track"><div class="chart-fill" style="width:100%; background:#6366f1;"></div></div>
+                            <span>12.8%</span>
+                        </div>
+                        <div class="chart-row" style="grid-template-columns: 80px 1fr 60px;">
+                            <span>D-1配信</span>
+                            <div class="chart-track"><div class="chart-fill" style="width:89%; background:#94a3b8;"></div></div>
+                            <span>11.4%</span>
+                        </div>
+                        <div class="chart-row" style="grid-template-columns: 80px 1fr 60px; margin-bottom:0;">
+                            <span>D+1配信</span>
+                            <div class="chart-track"><div class="chart-fill" style="width:72%; background:#94a3b8;"></div></div>
+                            <span>9.2%</span>
+                        </div>
+                    </div>
+                `;
+            } else if (text.includes("ライブ前") || text.includes("D-14") || text.includes("D-1")) {
+                setThinking([
+                    "intent_parser - ライブ前メルマガの設計依頼として解釈",
+                    "segment_selector - チケット購入済みユーザーをセグメント分割",
+                    "copy_writer - タイミング別に件名と本文フックを作成",
+                    "cta_mapper - 商品導線に合わせてCTAを割り当て",
+                    "response_formatter - 実運用向けに配信案を整形"
+                ]);
+                return `
+                    <strong>ライブ前メルマガ案（モック）</strong><br>
+                    ・D-14 件名: 「公演2週間前! 先行物販スタートのお知らせ」<br>
+                    ・D-7 件名: 「人気グッズTOP5を先取りチェック」<br>
+                    ・D-1 件名: 「いよいよ明日! 会場アクセスと当日チェック」<br><br>
+                    各配信に「会場受け取り予約」CTAを入れることで、当日物販の混雑分散と事前売上の最大化を狙います。
+                `;
+            } else if (text.includes("ライブ後") || text.includes("D+1") || text.includes("D+3")) {
+                setThinking([
+                    "intent_parser - ライブ後フォロー施策の作成依頼として解釈",
+                    "audience_splitter - 来場実績と購買有無で対象を分割",
+                    "offer_selector - 余韻消費しやすい商品の優先度を設定",
+                    "mail_planner - D+1/D+3の2段構成を設計",
+                    "response_formatter - 配信目的とKPIを明記して整形"
+                ]);
+                return `
+                    <strong>ライブ後フォローメルマガ案（モック）</strong><br>
+                    ・D+1: 来場のお礼 + 公演写真ギャラリー + 限定グッズ告知<br>
+                    ・D+3: ライブレポート + 次回公演の先行エントリー導線<br><br>
+                    推奨KPI: D+1開封率 38%以上、D+3クリック率 9%以上、次回公演先行エントリー率 4%以上
+                `;
+            }
+            
+            return `「${escapeHtml(userText)}」を受け付けました。<br>ローソンチケットのURL（例: <span style="font-family:monospace;">https://l-tike.com/...</span>）を入力すると、おすすめ商品とライブ前後の配信計画を返します。`;
+        }
+
+        function updateSendState() {
+            const hasText = inputEl.value.trim().length > 0;
+            sendBtn.classList.toggle("active", hasText);
+        }
+
+        function sendMessage() {
+            const text = inputEl.value.trim();
+            if (!text) return;
+            appendUserMessage(text);
+            const reply = getDummyReply(text);
+            window.setTimeout(() => {
+                appendAssistantMessage(reply);
+                conversationEl.parentElement.scrollTop = conversationEl.parentElement.scrollHeight;
+            }, 350);
+            inputEl.value = "";
+            updateSendState();
+        }
+
+        inputEl.addEventListener("input", updateSendState);
+        inputEl.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+        sendBtn.addEventListener("click", sendMessage);
+        linkWorkflowBtn.addEventListener("click", () => {
+            const selectedChannel = document.querySelector('input[name="workflowChannel"]:checked')?.value || "アプリ";
+            appendAssistantMessage(`選択チャネル「<strong>${selectedChannel}</strong>」でワークフローへ連携しました。（モック）`);
+            conversationEl.parentElement.scrollTop = conversationEl.parentElement.scrollHeight;
+        });
+
+        promptCards.forEach((card) => {
+            card.addEventListener("click", () => {
+                inputEl.value = card.textContent.trim();
+                inputEl.focus();
+                updateSendState();
+            });
+        });
+
+        updateSendState();
+    </script>
+</body>
+</html>

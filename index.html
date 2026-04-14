@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>メルマガ生成 (Working Prototype)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: ["class"],
+            theme: {
+                extend: {
+                    colors: {
+                        border: "hsl(var(--border))",
+                        input: "hsl(var(--input))",
+                        ring: "hsl(var(--ring))",
+                        background: "hsl(var(--background))",
+                        foreground: "hsl(var(--foreground))",
+                        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" },
+                        secondary: { DEFAULT: "hsl(var(--secondary))", foreground: "hsl(var(--secondary-foreground))" },
+                        muted: { DEFAULT: "hsl(var(--muted))", foreground: "hsl(var(--muted-foreground))" },
+                        accent: { DEFAULT: "hsl(var(--accent))", foreground: "hsl(var(--accent-foreground))" },
+                        card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
+                    },
+                },
+            },
+        }
+    </script>
+    <style>
+        :root {
+            --background: 0 0% 100%;
+            --foreground: 222.2 84% 4.9%;
+            --card: 0 0% 100%;
+            --card-foreground: 222.2 84% 4.9%;
+            --primary: 222.2 47.4% 11.2%;
+            --primary-foreground: 210 40% 98%;
+            --secondary: 210 40% 96.1%;
+            --secondary-foreground: 222.2 47.4% 11.2%;
+            --muted: 210 40% 96.1%;
+            --muted-foreground: 215.4 16.3% 46.9%;
+            --accent: 210 40% 96.1%;
+            --accent-foreground: 222.2 47.4% 11.2%;
+            --border: 214.3 31.8% 91.4%;
+            --input: 214.3 31.8% 91.4%;
+            --ring: 222.2 84% 4.9%;
+            --radius: 0.5rem;
+        }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        .tab-active { background-color: white !important; color: #111827 !important; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+        .tab-inactive { color: #4b5563; }
+        .tab-inactive:hover { color: #111827; }
+        .global-nav {
+            background: #ffffff;
+            border-right: 1px solid hsl(var(--border));
+            display: flex; flex-direction: column; align-items: center;
+            width: 80px; height: 100vh; flex-shrink: 0; z-index: 10;
+        }
+        .global-nav-top { width: 100%; height: 80px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid hsl(var(--border)); }
+        .global-nav-top img { width: 70%; height: auto; }
+        .global-nav-links { flex: 1; padding: 24px 0; display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+        .nav-item {
+            width: 56px; height: 56px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            color: #334155; text-decoration: none; transition: background-color 0.2s; cursor: pointer;
+        }
+        .nav-item:hover { background-color: #f1f5f9; }
+        .nav-item.active { background-color: #f1f5f9; color: #0f172a; }
+        .nav-item svg { width: 22px; height: 22px; }
+    </style>
+</head>
+<body class="bg-background text-foreground antialiased overflow-hidden">
+    <div id="root">
+        <div class="flex h-screen bg-background">
+            <nav class="global-nav">
+                <div class="global-nav-top">
+                    <img src="https://deca-custom-nmcm-web.vercel.app/deca-x-logo.svg" alt="Deca X Logo">
+                </div>
+                <div class="global-nav-links">
+                    <a class="nav-item" href="./index.html" title="配信管理">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
+                    </a>
+                    <a class="nav-item active" href="./会話型.html" title="会話型">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    </a>
+                    <a class="nav-item" href="#" title="設定">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="flex-1 overflow-hidden">
+                <div class="flex flex-col h-full">
+                    
+                    <div id="list-view" class="h-full overflow-auto">
+                        <div class="max-w-[1280px] mx-auto p-6 pb-12 space-y-6">
+                            <div class="flex justify-between items-center">
+                                <h1 class="text-2xl font-bold">ローチケ様メルマガ生成</h1>
+                                <button onclick="toggleModal(true)" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2 h-4 w-4"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                                    新規作成
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="card-grid">
+                                <div onclick="toggleModal(true)" class="rounded-xl border bg-card text-card-foreground shadow h-[280px] cursor-pointer hover:bg-accent transition-colors">
+                                    <div class="flex flex-col items-center justify-center h-full p-6">
+                                        <div class="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-primary"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                                        </div>
+                                        <h3 class="text-lg font-semibold mb-2">新規作成</h3>
+                                        <p class="text-sm text-muted-foreground text-center">チケットURLからメルマガを生成する</p>
+                                    </div>
+                                </div>
+
+                                <div data-open-detail class="border text-card-foreground shadow h-[280px] cursor-pointer hover:bg-accent transition-colors bg-white rounded-xl">
+                                    <div class="p-6 flex flex-col gap-6 h-full">
+                                        <div class="flex justify-between items-start">
+                                            <h3 class="text-base font-medium text-neutral-950 line-clamp-2 leading-tight">TM NETWORK TOUR 2026 QUANTUM 販促施策</h3>
+                                            <div class="flex flex-col items-end gap-2">
+                                                <div class="bg-gray-800 rounded px-2 py-1"><span class="text-xs text-white">生成完了</span></div>
+                                                <div class="bg-gray-100 rounded px-2 py-1 flex items-center gap-1">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                                                    <span class="text-xs text-gray-800">HTMLメルマガ</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-col gap-3 flex-1">
+                                            <div class="flex items-center gap-2 text-sm text-gray-500">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                                                <span class="truncate">https://l-tike.com/concert/mevent/?mid=952741</span>
+                                            </div>
+                                            <p class="text-sm text-gray-700 line-clamp-3">ローチケの購入者データとHMVの商品マスタを紐づけ、ライブ前後のタイミングでグッズと関連作品をクロスセルする計画およびメルマガ。</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="detail-view" class="h-full overflow-auto hidden bg-gray-50">
+                        <div class="max-w-[1280px] mx-auto p-6 pb-12 space-y-6">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <button onclick="showListView()" class="w-8 h-8 rounded-md hover:bg-gray-200 transition-colors flex items-center justify-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+                                    </button>
+                                    <h1 class="text-lg font-bold">TM NETWORK TOUR 2026 QUANTUM 販促施策</h1>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-gray-800 text-white text-xs font-semibold">生成完了</span>
+                                </div>
+                                <button class="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors shadow">
+                                    再生成する
+                                </button>
+                            </div>
+
+                            <div class="bg-white rounded-xl shadow-sm border p-6">
+                                <h3 class="font-semibold text-base mb-4 flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                    プロジェクト情報
+                                </h3>
+                                <div class="grid grid-cols-4 gap-6 text-sm">
+                                    <div><p class="text-gray-500 mb-1">対象URL</p><a href="#" class="text-blue-600 hover:underline break-all">https://l-tike.com/concert/mevent/?mid=952741</a></div>
+                                    <div><p class="text-gray-500 mb-1">出力チャネル</p><p class="font-medium">HTMLメルマガ</p></div>
+                                    <div><p class="text-gray-500 mb-1">対象セグメント</p><p class="font-medium">ローチケ チケット購入者</p></div>
+                                    <div><p class="text-gray-500 mb-1">生成日時</p><p class="font-medium">2026/04/01 14:05</p></div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl shadow-sm border">
+                                <div class="p-4 border-b bg-gray-50/50 rounded-t-xl">
+                                    <div class="inline-flex bg-gray-200/80 rounded-lg p-1 gap-1">
+                                        <button class="px-4 py-2 text-sm font-medium rounded-md transition-all tab-active tab-btn" onclick="openTab(event, 'tab-plan')">配信計画書</button>
+                                        <button class="px-4 py-2 text-sm font-medium rounded-md transition-all tab-inactive tab-btn" onclick="openTab(event, 'tab-pre-mail')">ライブ前メルマガ</button>
+                                        <button class="px-4 py-2 text-sm font-medium rounded-md transition-all tab-inactive tab-btn" onclick="openTab(event, 'tab-post-mail')">ライブ後メルマガ</button>
+                                    </div>
+                                </div>
+
+                                <div id="tab-plan" class="p-8 tab-content">
+                                    <div class="prose prose-sm max-w-none text-gray-800">
+                                        <h2 class="text-xl font-bold border-b pb-2 mb-4">ライブ連動クロスセル 配信計画書</h2>
+                                        
+                                        <h3 class="font-bold text-lg mt-6 mb-2">1. 施策の目的</h3>
+                                        <p>ローソンチケットでの「TM NETWORK TOUR 2026 QUANTUM」チケット購入者に対し、HMVの関連商品（公式グッズ、過去映像作品）を適切なタイミングでレコメンドし、LTVの向上と物販混雑の緩和を図る。</p>
+
+                                        <h3 class="font-bold text-lg mt-6 mb-2">2. ターゲットとセグメント</h3>
+                                        <ul class="list-disc pl-5 space-y-2">
+                                            <li><strong>コアファン層（複数枚・リピート購入）:</strong> 限定グッズや高単価Blu-ray、記念品（コラボボールペンなど）を強めに訴求。</li>
+                                            <li><strong>ライト・復帰層（1枚購入）:</strong> 定番のライブ必須アイテム（ライト、タオル）や、予習用の過去ライブ映像を訴求。</li>
+                                        </ul>
+
+                                        <h3 class="font-bold text-lg mt-6 mb-2">3. 配信スケジュール</h3>
+                                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                            <table class="w-full text-left text-sm">
+                                                <thead>
+                                                    <tr class="border-b"><th class="pb-2">タイミング</th><th class="pb-2">件名（案）</th><th class="pb-2">メイン訴求商品</th></tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr class="border-b"><td class="py-2">公演開始 14日前</td><td>【事前予約】ライブ必須アイテムを確実にお届け！</td><td>マグネットライト、ツアーTシャツ</td></tr>
+                                                    <tr><td class="pt-2">公演終了 1日後</td><td>【サンクスメール】ご来場ありがとうございました。感動を形に</td><td>Tour Pamphlet、LAMYコラボボールペン</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="tab-pre-mail" class="p-6 tab-content hidden bg-gray-50">
+                                    <div class="flex gap-6">
+                                        <div class="w-1/3 space-y-4">
+                                            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                                                <h4 class="font-bold text-sm text-gray-700 mb-3 border-b pb-2">メール配信設定</h4>
+                                                <div class="space-y-3 text-sm">
+                                                    <div><span class="text-gray-500 block text-xs">送信タイミング</span><span class="font-medium">公演開始 14日前 18:00</span></div>
+                                                    <div><span class="text-gray-500 block text-xs">件名</span><span class="font-medium">【事前物販】当日並ばず受け取れる！TM NETWORKライブ必須グッズのご案内</span></div>
+                                                    <div><span class="text-gray-500 block text-xs">差出人名</span><span class="font-medium">ローチケ × HMV</span></div>
+                                                </div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                                                <h4 class="font-bold text-sm text-gray-700 mb-3 border-b pb-2">レコメンド商品（動的挿入）</h4>
+                                                <ul class="text-sm space-y-2 text-gray-600">
+                                                    <li>・マグネットライト (¥1,800)</li>
+                                                    <li>・ツアーTシャツ(S/L) (¥3,799)</li>
+                                                    <li>・フェイスタオル (¥2,200)</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="flex-1 flex justify-center">
+                                            <div class="w-[375px] h-[700px] bg-white border border-gray-300 rounded-3xl shadow-xl overflow-hidden flex flex-col relative">
+                                                <div class="h-6 bg-gray-100 flex justify-center items-center"><div class="w-1/3 h-1 bg-gray-300 rounded-full"></div></div>
+                                                <div class="p-3 border-b bg-gray-50">
+                                                    <div class="text-[11px] text-gray-500">ローチケ × HMV &lt;noreply@l-tike.com&gt;</div>
+                                                    <div class="text-[14px] font-bold mt-1 text-gray-900 leading-tight">【事前物販】当日並ばず受け取れる！TM NETWORKライブ必須グッズのご案内</div>
+                                                </div>
+                                                <div class="flex-1 overflow-y-auto bg-gray-100 p-2">
+                                                    <div class="bg-white text-center pb-6 shadow-sm mx-auto max-w-full">
+                                                        <div class="bg-blue-900 text-white p-4 text-left">
+                                                            <h1 class="text-lg font-bold tracking-wider">TM NETWORK<br>TOUR 2026 QUANTUM</h1>
+                                                        </div>
+                                                        <div class="p-4 text-left text-[13px] text-gray-800 leading-relaxed">
+                                                            <p class="mb-3">%%USER_NAME%% 様</p>
+                                                            <p class="mb-3">いよいよ公演日が近づいてまいりました！<br>ライブ当日の物販は大変な混雑が予想されます。</p>
+                                                            <p class="mb-4 text-red-600 font-bold">HMV＆BOOKS onlineで事前に購入すれば、ライブに間に合うようにお届けします！</p>
+                                                        </div>
+                                                        
+                                                        <h2 class="bg-gray-200 py-2 text-[14px] font-bold text-gray-800 mb-4 mx-2">ライブを120%楽しむ必須アイテム</h2>
+                                                        
+                                                        <div class="mx-4 border rounded p-3 mb-3 text-left flex gap-3">
+                                                            <div class="w-20 h-20 bg-gray-200 flex-shrink-0 flex items-center justify-center text-xs text-gray-400">画像</div>
+                                                            <div>
+                                                                <p class="font-bold text-[13px]">マグネットライト</p>
+                                                                <p class="text-[11px] text-gray-500 mt-1">ライブ中の演出に参加し会場の一体感を高める必須アイテムです！</p>
+                                                                <p class="text-red-600 font-bold text-[13px] mt-1">¥1,800</p>
+                                                            </div>
+                                                        </div>
+                                                        
+                                                        <button class="bg-red-600 text-white font-bold py-3 px-6 rounded-full text-[14px] mt-4 w-4/5 shadow-md">
+                                                            事前通販サイトを見る
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="tab-post-mail" class="p-6 tab-content hidden bg-gray-50">
+                                    <div class="flex gap-6">
+                                        <div class="w-1/3 space-y-4">
+                                            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                                                <h4 class="font-bold text-sm text-gray-700 mb-3 border-b pb-2">メール配信設定</h4>
+                                                <div class="space-y-3 text-sm">
+                                                    <div><span class="text-gray-500 block text-xs">送信タイミング</span><span class="font-medium">公演終了 1日後 12:00</span></div>
+                                                    <div><span class="text-gray-500 block text-xs">件名</span><span class="font-medium">【御礼】ご来場ありがとうございました！ライブの感動をもう一度</span></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex-1 flex justify-center">
+                                            <div class="w-[375px] h-[700px] bg-white border border-gray-300 rounded-3xl shadow-xl overflow-hidden flex flex-col relative">
+                                                <div class="h-6 bg-gray-100 flex justify-center items-center"><div class="w-1/3 h-1 bg-gray-300 rounded-full"></div></div>
+                                                <div class="p-3 border-b bg-gray-50">
+                                                    <div class="text-[11px] text-gray-500">ローチケ × HMV &lt;noreply@l-tike.com&gt;</div>
+                                                    <div class="text-[14px] font-bold mt-1 text-gray-900 leading-tight">【御礼】ご来場ありがとうございました！ライブの感動をもう一度</div>
+                                                </div>
+                                                <div class="flex-1 overflow-y-auto bg-gray-100 p-2">
+                                                    <div class="bg-white text-center pb-6 shadow-sm mx-auto max-w-full">
+                                                        <div class="bg-gray-900 text-white p-4 text-center">
+                                                            <h1 class="text-base font-bold">THANK YOU FOR COMING!</h1>
+                                                        </div>
+                                                        <div class="p-4 text-left text-[13px] text-gray-800 leading-relaxed">
+                                                            <p class="mb-3">%%USER_NAME%% 様</p>
+                                                            <p class="mb-3">昨日は「TM NETWORK TOUR 2026 QUANTUM」にご来場いただき、誠にありがとうございました。</p>
+                                                            <p class="mb-4">ライブの余韻に浸れるパンフレットや、当日買い逃したグッズの事後通販をご案内いたします。</p>
+                                                        </div>
+                                                        
+                                                        <div class="mx-4 border rounded p-3 mb-3 text-left flex gap-3">
+                                                            <div class="w-20 h-20 bg-gray-200 flex-shrink-0 flex items-center justify-center text-xs text-gray-400">画像</div>
+                                                            <div>
+                                                                <p class="font-bold text-[13px]">Tour Pamphlet 0</p>
+                                                                <p class="text-[11px] text-gray-500 mt-1">詳細なインタビュー等で世界観を深く知りたいファン向け。</p>
+                                                                <p class="text-red-600 font-bold text-[13px] mt-1">¥3,500</p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="mx-4 border border-blue-200 bg-blue-50 rounded p-4 mt-6 text-left">
+                                                            <p class="font-bold text-[13px] text-blue-900 mb-2">次回公演の先行抽選申込受付中！</p>
+                                                            <p class="text-[11px] text-blue-800 mb-3">熱狂を再び。次回のツアー先行申し込みはこちらから。</p>
+                                                            <button class="bg-blue-600 text-white font-bold py-2 px-4 rounded text-[12px] w-full">ローチケで申し込む</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl shadow-sm border p-6 mt-6">
+                                <h3 class="font-semibold text-base mb-4">生成ファイル一式</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div class="border rounded-lg p-4 flex flex-col gap-3">
+                                        <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-red-500"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline></svg><span class="font-medium text-sm">配信計画書.pdf</span></div>
+                                        <button class="text-sm bg-gray-100 hover:bg-gray-200 py-1.5 rounded transition-colors w-full">ダウンロード</button>
+                                    </div>
+                                    <div class="border rounded-lg p-4 flex flex-col gap-3">
+                                        <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue-500"><path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"></path><path d="m14.5 4-5 16"></path></svg><span class="font-medium text-sm">ライブ前メルマガ.html</span></div>
+                                        <button class="text-sm bg-gray-100 hover:bg-gray-200 py-1.5 rounded transition-colors w-full">ダウンロード</button>
+                                    </div>
+                                    <div class="border rounded-lg p-4 flex flex-col gap-3">
+                                        <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue-500"><path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"></path><path d="m14.5 4-5 16"></path></svg><span class="font-medium text-sm">ライブ後メルマガ.html</span></div>
+                                        <button class="text-sm bg-gray-100 hover:bg-gray-200 py-1.5 rounded transition-colors w-full">ダウンロード</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-overlay" class="fixed inset-0 z-50 bg-black/50 hidden" onclick="toggleModal(false)"></div>
+    <div id="modal-drawer" class="fixed inset-y-0 right-0 z-50 flex items-stretch transition-transform duration-300 translate-x-full w-full max-w-xl bg-background shadow-2xl">
+        <div class="w-full h-full flex flex-col">
+            <div class="p-6 border-b flex justify-between items-center bg-gray-50">
+                <div>
+                    <h2 class="text-lg font-bold">ライブ連動メルマガ作成</h2>
+                    <p class="text-sm text-gray-500">チケットURLから最適な配信計画とHTMLを生成します</p>
+                </div>
+                <button onclick="toggleModal(false)" class="p-2 hover:bg-gray-200 rounded-md"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1">
+                <form id="create-form" class="space-y-6" onsubmit="handleCreate(event)">
+                    
+                    <div class="space-y-4">
+                        <div class="space-y-2">
+                            <label class="text-sm font-bold">ローソンチケットURL <span class="text-red-500">*</span></label>
+                            <input required type="url" id="ticketUrl" class="w-full h-10 rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="例: https://l-tike.com/concert/mevent/?mid=123456" value="">
+                            <p class="text-xs text-gray-500">このURLからアーティスト、公演日、ターゲット層を自動解析します。</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-bold">管理用プロジェクト名 <span class="text-red-500">*</span></label>
+                            <input required type="text" id="projectName" class="w-full h-10 rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="〇〇ツアー 販促施策">
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <label class="text-sm font-bold">ライブ開始前配信 <span class="text-red-500">*</span></label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-gray-700">開始</span>
+                                    <input required type="number" id="preDays" class="w-16 h-10 rounded-md border border-gray-300 px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary" value="14" min="1">
+                                    <span class="text-sm text-gray-700">日前に配信</span>
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-sm font-bold">ライブ終了後配信 <span class="text-red-500">*</span></label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-gray-700">終了</span>
+                                    <input required type="number" id="postDays" class="w-16 h-10 rounded-md border border-gray-300 px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary" value="1" min="1">
+                                    <span class="text-sm text-gray-700">日後に配信</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 p-4 bg-gray-50 rounded-lg border">
+                            <label class="text-sm font-bold block mb-2">商品マスタ連携 <span class="text-red-500">*</span></label>
+
+                            <div class="flex items-center gap-4 mb-4">
+                                <label class="flex items-center gap-2 text-sm cursor-pointer">
+                                    <input type="radio" name="masterType" value="db" checked onchange="toggleMasterInput()" class="w-4 h-4 text-primary focus:ring-primary">
+                                    商品DBから選択
+                                </label>
+                                <label class="flex items-center gap-2 text-sm cursor-pointer">
+                                    <input type="radio" name="masterType" value="csv" onchange="toggleMasterInput()" class="w-4 h-4 text-primary focus:ring-primary">
+                                    CSVアップロード
+                                </label>
+                            </div>
+
+                            <div id="dbInput" class="block">
+                                <select class="w-full h-10 rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white">
+                                    <option value="">対象のカテゴリを選択してください</option>
+                                    <option value="1">アーティストA</option>
+                                    <option value="2">アーティストB</option>
+                                    <option value="3">アーティストC</option>
+                                </select>
+                                <p class="text-xs text-gray-500 mt-2">選択したカテゴリの商品群から商品を自動抽出し、メルマガに動的挿入します（HMV連携）。</p>
+                            </div>
+
+                            <div id="csvInput" class="hidden">
+                                <input type="file" accept=".csv" class="w-full text-sm border border-gray-300 rounded-md file:bg-gray-100 file:border-0 file:px-4 file:py-2 file:mr-4 file:hover:bg-gray-200 cursor-pointer bg-white">
+                                <p class="text-xs text-gray-500 mt-2">独自のリストを使用する場合はCSVをアップロードしてください。グッズやCD情報をメルマガに反映します。</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-bold">備考・プロンプト追加指示（任意）</label>
+                            <textarea class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" rows="4" placeholder="例: 限定のコラボグッズを強めに訴求したい。ライブ後は事後アンケートのURLを入れること。"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="pt-6 border-t flex justify-end gap-3">
+                        <button type="button" onclick="toggleModal(false)" class="px-4 py-2 border rounded-md text-sm font-medium hover:bg-gray-50">キャンセル</button>
+                        <button type="submit" class="px-4 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary/90 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>
+                            一括生成を実行
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleModal(show) {
+            const overlay = document.getElementById('modal-overlay');
+            const drawer = document.getElementById('modal-drawer');
+            if (show) {
+                overlay.classList.remove('hidden');
+                setTimeout(() => drawer.classList.remove('translate-x-full'), 10);
+            } else {
+                drawer.classList.add('translate-x-full');
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+            }
+        }
+
+        function showDetailView() {
+            document.getElementById('list-view').classList.add('hidden');
+            document.getElementById('detail-view').classList.remove('hidden');
+        }
+
+        function showListView() {
+            document.getElementById('detail-view').classList.add('hidden');
+            document.getElementById('list-view').classList.remove('hidden');
+        }
+
+        function toggleMasterInput() {
+            const isDb = document.querySelector('input[name="masterType"]:checked').value === 'db';
+            if (isDb) {
+                document.getElementById('dbInput').classList.remove('hidden');
+                document.getElementById('csvInput').classList.add('hidden');
+            } else {
+                document.getElementById('dbInput').classList.add('hidden');
+                document.getElementById('csvInput').classList.remove('hidden');
+            }
+        }
+
+        function openTab(evt, tabId) {
+            const container = evt.currentTarget.parentElement;
+            const buttons = container.getElementsByClassName('tab-btn');
+            for (let i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('tab-active', 'bg-white', 'shadow-sm', 'text-gray-900');
+                buttons[i].classList.add('tab-inactive', 'text-gray-600');
+            }
+            evt.currentTarget.classList.remove('tab-inactive', 'text-gray-600');
+            evt.currentTarget.classList.add('tab-active', 'bg-white', 'shadow-sm', 'text-gray-900');
+
+            const contents = document.getElementsByClassName('tab-content');
+            for (let i = 0; i < contents.length; i++) contents[i].classList.add('hidden');
+            document.getElementById(tabId).classList.remove('hidden');
+        }
+
+        function handleCreate(event) {
+            event.preventDefault();
+            const name = document.getElementById('projectName').value;
+            const url = document.getElementById('ticketUrl').value;
+            const preDays = document.getElementById('preDays').value;
+            const postDays = document.getElementById('postDays').value;
+            
+            if (!name || !url) return;
+
+            const newCardHTML = `
+            <div data-open-detail class="border text-card-foreground shadow h-[280px] cursor-pointer hover:bg-accent transition-colors bg-white rounded-xl">
+                <div class="p-6 flex flex-col gap-6 h-full">
+                    <div class="flex justify-between items-start">
+                        <h3 class="text-base font-medium text-neutral-950 line-clamp-2 leading-tight">${name}</h3>
+                        <div class="flex flex-col items-end gap-2">
+                            <div class="bg-blue-600 rounded px-2 py-1"><span class="text-xs text-white">生成完了</span></div>
+                            <div class="bg-gray-100 rounded px-2 py-1 flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path></svg>
+                                <span class="text-xs text-gray-800">HTMLメルマガ</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-3 flex-1">
+                        <div class="flex items-center gap-2 text-sm text-gray-500">
+                            <span class="truncate">${url}</span>
+                        </div>
+                        <p class="text-sm text-gray-700 line-clamp-3">入力されたチケットURLに基づく新規配信計画（前${preDays}日 / 後${postDays}日）とメルマガコンテンツ。</p>
+                    </div>
+                </div>
+            </div>`;
+
+            const grid = document.getElementById('card-grid');
+            grid.firstElementChild.insertAdjacentHTML('afterend', newCardHTML);
+            
+            document.querySelectorAll('[data-open-detail]').forEach(card => card.onclick = showDetailView);
+            
+            toggleModal(false);
+            document.getElementById('create-form').reset();
+            document.querySelector('input[name="masterType"][value="db"]').checked = true;
+            toggleMasterInput();
+
+            // Note: In a real app, you would also update the detail view contents
+            // to reflect the selected preDays and postDays.
+        }
+
+        document.querySelectorAll('[data-open-detail]').forEach(card => card.onclick = showDetailView);
+    </script>
+</body>
+</html>

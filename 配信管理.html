@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>過去の配信管理 | MMM App</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --line: #e2e8f0;
+            --text: #334155;
+            --muted: #94a3b8;
+            --primary: #6366f1;
+            --nav-bg: #ffffff;
+            --nav-hover: #f1f5f9;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            font-family: "Helvetica Neue", Arial, sans-serif;
+            color: var(--text);
+            background: var(--bg);
+        }
+        .app {
+            height: 100vh;
+            display: grid;
+            /* 1.グローバルナビ(80px) 2.メインコンテンツ */
+            grid-template-columns: 80px 1fr;
+            overflow: hidden;
+        }
+
+        /* --- グローバルナビ --- */
+        .global-nav {
+            background: var(--nav-bg);
+            border-right: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+        .global-nav-top {
+            width: 100%;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid var(--line);
+        }
+        .global-nav-top img {
+            width: 70%;
+            height: auto;
+        }
+        .global-nav-links {
+            flex: 1;
+            padding: 24px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            align-items: center;
+            width: 100%;
+        }
+        .nav-item {
+            width: 56px;
+            height: 56px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+            text-decoration: none;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        .nav-item:hover {
+            background-color: var(--nav-hover);
+        }
+        .nav-item.active {
+            background-color: var(--nav-hover);
+            color: #0f172a;
+        }
+        .nav-item svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        /* --- メインコンテンツ --- */
+        .main {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            min-height: 0;
+            background: var(--bg);
+        }
+        .main-toolbar {
+            padding: 16px 32px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .toolbar-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        /* --- 配信管理ビュー --- */
+        .delivery-view {
+            overflow: auto;
+            padding: 32px;
+        }
+        .delivery-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .delivery-table th, .delivery-table td {
+            padding: 14px 20px;
+            text-align: left;
+            border-bottom: 1px solid var(--line);
+            font-size: 14px;
+            vertical-align: middle;
+        }
+        .delivery-table th {
+            background: #f8fafc;
+            font-weight: 600;
+            color: var(--muted);
+            font-size: 13px;
+        }
+        .delivery-table tr:last-child td {
+            border-bottom: none;
+        }
+        .delivery-table tr:hover td {
+            background: #f8fafc;
+        }
+        .dl-btn {
+            padding: 6px 16px;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+        .dl-btn:hover {
+            opacity: 0.8;
+        }
+        .channel-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: center;
+            min-width: 70px;
+        }
+        .channel-email { background: #e0e7ff; color: #4338ca; }
+        .channel-line { background: #dcfce7; color: #15803d; }
+        .channel-push { background: #ffedd5; color: #c2410c; }
+
+        /* --- レスポンシブ対応 --- */
+        @media (max-width: 768px) {
+            .app { grid-template-columns: 80px 1fr; }
+        }
+        @media (max-width: 480px) {
+            .app { grid-template-columns: 1fr; }
+            .global-nav { display: none; }
+            .delivery-view { padding: 16px; }
+            .delivery-table th, .delivery-table td { padding: 10px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <nav class="global-nav">
+            <div class="global-nav-top">
+                <img src="https://deca-custom-nmcm-web.vercel.app/deca-x-logo.svg" alt="Deca X Logo">
+            </div>
+            <div class="global-nav-links">
+                <a class="nav-item" href="./index.html" title="ダッシュボード">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
+                </a>
+                <a class="nav-item" href="./会話型.html" title="会話型">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </a>
+                <a class="nav-item active" href="#" title="過去の配信管理">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                </a>
+                <a class="nav-item" href="#" title="設定">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </a>
+            </div>
+        </nav>
+
+        <main class="main">
+            <div class="main-toolbar">
+                <div class="toolbar-title">過去の配信管理</div>
+            </div>
+
+            <div class="delivery-view">
+                <table class="delivery-table">
+                    <thead>
+                        <tr>
+                            <th>配信名</th>
+                            <th>チャネル</th>
+                            <th>配信日時</th>
+                            <th>レポート</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>桜満開！春の特別キャンペーンご案内</td>
+                            <td><span class="channel-badge channel-email">Email</span></td>
+                            <td>2026-03-28 10:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>最終ログインから7日経過ユーザー向け</td>
+                            <td><span class="channel-badge channel-push">Push通知</span></td>
+                            <td>2026-03-25 18:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>【週末限定】全品10%OFFクーポン</td>
+                            <td><span class="channel-badge channel-line">LINE</span></td>
+                            <td>2026-03-20 12:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>新規会員登録ありがとうございます</td>
+                            <td><span class="channel-badge channel-email">Email</span></td>
+                            <td>2026-03-15 09:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>カートに商品が残っています</td>
+                            <td><span class="channel-badge channel-push">Push通知</span></td>
+                            <td>2026-03-10 20:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>お気に入り商品が値下げされました</td>
+                            <td><span class="channel-badge channel-line">LINE</span></td>
+                            <td>2026-03-05 17:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>ゴールド会員ランクアップのお知らせ</td>
+                            <td><span class="channel-badge channel-email">Email</span></td>
+                            <td>2026-03-01 10:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>【最終案内】冬物クリアランスセール</td>
+                            <td><span class="channel-badge channel-line">LINE</span></td>
+                            <td>2026-02-25 12:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>アプリバージョンアップ(v2.1.0)のお願い</td>
+                            <td><span class="channel-badge channel-push">Push通知</span></td>
+                            <td>2026-02-20 15:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                        <tr>
+                            <td>🎉お誕生日おめでとうございます！特別クーポン</td>
+                            <td><span class="channel-badge channel-email">Email</span></td>
+                            <td>2026-02-15 09:00</td>
+                            <td><button class="dl-btn">DL</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
